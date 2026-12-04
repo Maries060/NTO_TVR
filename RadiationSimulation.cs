@@ -1,30 +1,15 @@
 using UnityEngine;
+using System.Collections.Generic;
 
-public class Obstacle
-{
-    public Vector3 Center; // Где стоит блок
-    public Vector3 Size;   // Какого он размера (ширина, высота, глубина)
-    
 
-    public Obstacle(Vector3 center, Vector3 size)
-    {
-        Center = center;
-        Size = size;
-    }
-}
 public class RadiationSimulation
 {
-    public Quaternion mirrorRotation; 
-    public Vector3 mirrorCenter;
-    public Vector3 mirrorSize;
-    public Vector3 mirrorNormal; // Направление зеркала
+    
     public ParticleData[] particles;
-    public Vector3 obstacleCenter; 
-    public Vector3 obstacleSize;
+    public List<IPhysicsObj> objects = new List<IPhysicsObj>();
+    
     public Vector3 sourcePosition;
     public int particleCount;
-    public Obstacle[] obstacles;
-    public int obstaclesCount = 0;
     public int mode = 0; // 0 - Веер, 1 - Конус, 2 - Луч
 
     public void Initialize(int count)
@@ -57,20 +42,34 @@ public class RadiationSimulation
     }
     public void UpdateSimulation(float deltaTime)
     {
+        for (int j = 0; j < objects.Count; j++)
+        {
+            if (objects[j] is DosimeterData dosimeter)
+            {
+                dosimeter.CoolDown(deltaTime);
+            }
+        }
+
+
         for (int i = 0; i < particleCount; i++)
         {
             particles[i].Lifetime -= deltaTime;
            
 
             particles[i].Position += particles[i].Velocity * deltaTime;
-            if (CheckMirror(ref particles[i].Position, ref particles[i].Velocity))
+            for (int j = 0; j < objects.Count; j++)
             {
+                if (objects[j].Check(ref particles[i], deltaTime))
+                {
+                    if (objects[j] is ObstacleData)
+                    {
+                        particles[i].Lifetime = 0;
+                    }
+                }
             }
 
-            if (IsInsideObstacle(particles[i].Position))
-            {
-                particles[i].Lifetime = 0; 
-            }
+
+
             // границы стола
             if (particles[i].Position.x > 3f || particles[i].Position.x < -3f || particles[i].Position.y > 5f || particles[i].Position.y < -5f || particles[i].Position.z > 1.5f || particles[i].Position.z < -1.5f)
             {
@@ -90,40 +89,6 @@ public class RadiationSimulation
         }
          
     }
-    private bool IsInsideObstacle(Vector3 particlePos)
-    {
-        // границы
-        Vector3 min = obstacleCenter - obstacleSize / 2f;
-        Vector3 max = obstacleCenter + obstacleSize / 2f;
-
-        // Проверяем
-        if (particlePos.x > min.x && particlePos.x < max.x &&
-            particlePos.y > min.y && particlePos.y < max.y &&
-            particlePos.z > min.z && particlePos.z < max.z)
-        {
-            return true;
-        }
-        return false; 
-    }
     
-
-    private bool CheckMirror(ref Vector3 particlePos, ref Vector3 particleVel)
-    {
-        Vector3 localPos = Quaternion.Inverse(mirrorRotation) * (particlePos - mirrorCenter);
-        Vector3 halfSize = mirrorSize / 2f;
-
-
-        if (Mathf.Abs(localPos.x) < halfSize.x &&
-            Mathf.Abs(localPos.y) < halfSize.y &&
-            Mathf.Abs(localPos.z) < halfSize.z)
-        {
-            if (Vector3.Dot(particleVel, mirrorNormal) < 0)
-            {
-                particleVel = Vector3.Reflect(particleVel, mirrorNormal);
-                return true;
-            }
-        }
-        return false;
-    }
-
+    
 }
