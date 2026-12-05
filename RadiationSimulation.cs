@@ -6,6 +6,7 @@ public class RadiationSimulation
 {
     
     public ParticleData[] particles;
+    public float Intensity; // Яркость 
     public List<IPhysicsObj> objects = new List<IPhysicsObj>();
     
     public Vector3 sourcePosition;
@@ -50,13 +51,17 @@ public class RadiationSimulation
             }
         }
 
-
         for (int i = 0; i < particleCount; i++)
         {
             particles[i].Lifetime -= deltaTime;
+            particles[i].Position += particles[i].Velocity * deltaTime;
            
 
-            particles[i].Position += particles[i].Velocity * deltaTime;
+            float dist = Vector3.Distance(particles[i].Position, sourcePosition);
+            // Чем дальше, тем тусклее. 1 / (1 + dist * 0.2) — мягкое затухание
+            float distan = Vector3.Distance(particles[i].Position, sourcePosition);
+            particles[i].Intensity = Mathf.Clamp(1f / (1f + distan * 0.2f), 0.1f, 1f);
+
             for (int j = 0; j < objects.Count; j++)
             {
                 if (objects[j].Check(ref particles[i], deltaTime))
@@ -71,7 +76,7 @@ public class RadiationSimulation
 
 
             // границы стола
-            if (particles[i].Position.x > 3f || particles[i].Position.x < -3f || particles[i].Position.y > 5f || particles[i].Position.y < -5f || particles[i].Position.z > 1.5f || particles[i].Position.z < -1.5f)
+            if (particles[i].Position.x > 3f || particles[i].Position.x < -3f || particles[i].Position.y > 5f || particles[i].Position.y < -0.2f || particles[i].Position.z > 1.5f || particles[i].Position.z < -1.5f)
             {
                 particles[i].Lifetime = 0; 
             }

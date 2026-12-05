@@ -18,7 +18,7 @@ public class ObjectInteraction : MonoBehaviour
 
             if (Physics.Raycast(ray, out hit))
             {
-                if (hit.collider.CompareTag("Untagged") || hit.collider.CompareTag("Obstacle"))
+                if (hit.collider.CompareTag("Untagged") || hit.collider.CompareTag("Obstacle") || hit.collider.CompareTag("Gas") || hit.collider.CompareTag("Magnet") || hit.collider.CompareTag("Mirror"))
                 {
                     if (selectedObject != null && objectRenderer != null)
                     {
@@ -52,13 +52,37 @@ public class ObjectInteraction : MonoBehaviour
             {
                 selectedObject.transform.position = ray.GetPoint(distance);
             }
+            // Движение по оси Y
+            float scroll = Mouse.current.scroll.ReadValue().y;
+            if (scroll > 0)
+            {
+                selectedObject.transform.position += Vector3.down * 0.1f; // Опустить
+
+                objectHeight = selectedObject.transform.position.y;
+            }
+            else if (scroll < 0)
+            {
+                selectedObject.transform.position += Vector3.up * 0.1f; // Поднять
+                
+                objectHeight = selectedObject.transform.position.y;
+            }
+            Vector3 clampedPos = selectedObject.transform.position;
+            clampedPos.x = Mathf.Clamp(clampedPos.x, -2.5f, 2.5f);
+            clampedPos.y = Mathf.Clamp(clampedPos.y, 0.12f, 1.5f);
+            clampedPos.z = Mathf.Clamp(clampedPos.z, -1.2f, 1.2f);
+            selectedObject.transform.position = clampedPos;
+
+            Vector3 viewPos = Camera.main.WorldToViewportPoint(selectedObject.transform.position);
+            viewPos.x = Mathf.Clamp(viewPos.x, 0.05f, 0.95f);
+            viewPos.y = Mathf.Clamp(viewPos.y, 0.05f, 0.95f);
+            selectedObject.transform.position = Camera.main.ViewportToWorldPoint(viewPos);
         }
 
         if (Mouse.current.leftButton.wasReleasedThisFrame)
         {
             if (selectedObject != null && objectRenderer != null)
             {
-                objectRenderer.material.color = originalColor; // Возвращаем цвет
+                objectRenderer.material.color = originalColor; // цвет
             }
             selectedObject = null;
         }

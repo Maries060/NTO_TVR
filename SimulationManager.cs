@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class SimulationManager : MonoBehaviour
@@ -8,59 +9,128 @@ public class SimulationManager : MonoBehaviour
     private RadiationSimulation simulation; // Ядро
     public int Mode = 0; // 0 - Веер, 1 - Конус, 2 - Луч
 
-    private MirrorData mirrorData;
-    private GameObject mirrorObj;
+    private List<GameObject> boxObjs = new List<GameObject>();
+    private List<ObstacleData> boxDatas = new List<ObstacleData>();
 
-    private GameObject boxObj;
-    private ObstacleData boxData;
+    private List<GameObject> mirrorObjs = new List<GameObject>();
+    private List<MirrorData> mirrorDatas = new List<MirrorData>();
+
+    private List<GameObject> magnitObjs = new List<GameObject>();
+    private List<MagnitData> magnitDatas = new List<MagnitData>();
+
+    private List<GameObject> gasObjs = new List<GameObject>();
+    private List<ModeratorData> gasDatas = new List<ModeratorData>();
+
+
+    private List<ShieldManager> shields = new List<ShieldManager>();
+    private List<ShieldData> shieldDatas = new List<ShieldData>();
+
+
 
     void Start()
     {
-        // 1. Ядро
+        // Ядро
         simulation = new RadiationSimulation();
         simulation.mode = Mode;
         simulation.sourcePosition = sourceTransform.position;
 
-        // 2. Частицы
+        // Частицы
         simulation.Initialize(particlesCount);
 
-        // 3. Преграда (пишем БЕЗ типа в начале, чтобы заполнить поля класса!)
-        boxObj = GameObject.Find("prepatsvie");
-        if (boxObj != null)
+
+        // преграда
+        GameObject[] foundBoxes = GameObject.FindGameObjectsWithTag("Obstacle");
+        for (int i = 0; i < foundBoxes.Length; i++)
         {
-            boxData = new ObstacleData();
-            boxData.obstacleSize = new Vector3(0.35f, 0.35f, 0.35f);
-            simulation.objects.Add(boxData);
+            ObstacleData data = new ObstacleData();
+            data.obstacleSize = foundBoxes[i].GetComponent<BoxCollider>().bounds.size;
+            simulation.objects.Add(data);
+            boxObjs.Add(foundBoxes[i]);
+            boxDatas.Add(data);
+        }
+        // зеркало
+        GameObject[] foundMirrors = GameObject.FindGameObjectsWithTag("Mirror");
+        for (int i = 0; i < foundMirrors.Length; i++)
+        {
+            MirrorData data = new MirrorData();
+            data.mirrorSize = new Vector3(0.1f, 0.4f, 0.4f);
+            simulation.objects.Add(data);
+            mirrorObjs.Add(foundMirrors[i]);
+            mirrorDatas.Add(data);
+        }
+        // магнит
+        GameObject[] foundMagnets = GameObject.FindGameObjectsWithTag("Magnet");
+        for (int i = 0; i < foundMagnets.Length; i++)
+        {
+            
+            MagnitData data = new MagnitData();
+            data.radius = 0.5f;
+            data.force = 5f;
+            simulation.objects.Add(data);
+            magnitObjs.Add(foundMagnets[i]);
+            magnitDatas.Add(data);
+        }
+        //газ
+        GameObject[] foundGases = GameObject.FindGameObjectsWithTag("Gas");
+        for (int i = 0; i < foundGases.Length; i++)
+        {
+            SphereCollider col = foundGases[i].GetComponent<SphereCollider>();
+            ModeratorData data = new ModeratorData();
+            data.radius = col.radius * foundGases[i].transform.lossyScale.x;
+            data.slowPower = 1.15f;
+            simulation.objects.Add(data);
+            gasObjs.Add(foundGases[i]);
+            gasDatas.Add(data);
         }
 
-        // 4. Зеркало
-        mirrorObj = GameObject.Find("Mirror");
-        if (mirrorObj != null)
+        //настр. преграда
+        ShieldManager[] foundShields = FindObjectsByType<ShieldManager>();
+        for (int i = 0; i < foundShields.Length; i++)
         {
-            mirrorData = new MirrorData();
-            mirrorData.mirrorSize = new Vector3(0.1f, 0.4f, 0.4f);
-            simulation.objects.Add(mirrorData);
+            ShieldData data = new ShieldData();
+            simulation.objects.Add(data);
+            foundShields[i].Init(data);
+
+            shields.Add(foundShields[i]);
+            shieldDatas.Add(data);
         }
+
+
     }
 
     void Update()
     {
+        simulation.mode = Mode;
         simulation.sourcePosition = sourceTransform.position;
-        // Обновляем позицию и поворот зеркала
-        if (mirrorObj != null)
+        // Обновление позиций
+        for (int i = 0; i < boxObjs.Count; i++)
         {
-            mirrorData.mirrorCenter = mirrorObj.transform.position;
-            mirrorData.mirrorRotation = mirrorObj.transform.rotation;
-            mirrorData.mirrorNormal = mirrorObj.transform.right;
+            boxDatas[i].obstacleCenter = boxObjs[i].GetComponent<BoxCollider>().bounds.center;
         }
 
-        // Обновляем позицию ящика
-        if (boxObj != null)
+        for (int i = 0; i < mirrorObjs.Count; i++)
         {
-            boxData.obstacleCenter = boxObj.transform.position;
+            mirrorDatas[i].mirrorCenter = mirrorObjs[i].transform.position;
+            mirrorDatas[i].mirrorRotation = mirrorObjs[i].transform.rotation;
+            mirrorDatas[i].mirrorNormal = mirrorObjs[i].transform.right;
         }
 
-        // Запускаем движение частиц!
+        for (int i = 0; i < magnitObjs.Count; i++)
+        {
+            magnitDatas[i].center = magnitObjs[i].transform.position;
+        }
+
+        for (int i = 0; i < gasObjs.Count; i++)
+        {
+            gasDatas[i].center = gasObjs[i].GetComponent<SphereCollider>().bounds.center;
+        }
+        for (int i = 0; i < shields.Count; i++)
+        {
+            BoxCollider col = shields[i].GetComponent<BoxCollider>();
+            shieldDatas[i].center = col.bounds.center;
+            shieldDatas[i].size = col.bounds.size;
+        }
+
         simulation.UpdateSimulation(Time.deltaTime);
     }
 
